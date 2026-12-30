@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>¡Feliz cumpleaños, Ashess!</title>
+  <style>
+    :root {
+      --bg-top: #101f44;
+      --bg-mid: #284c87;
+      --bg-bot: #6d92d9;
+      --ui-bg: rgba(16, 30, 62, 0.78);
+      --ui-border: rgba(214, 238, 255, 0.38);
+      --accent: #9ad4ff;
+      --text: #f4f9ff;
+      --text-dim: #cbe2fa;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #03040d;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text); touch-action: none;
+    }
+    #stage {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+    }
+    canvas {
+      display: block; width: 100%; height: 100%; cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+
+    .hud { position: fixed; z-index: 40; pointer-events: none; }
+    .hud > * { pointer-events: auto; }
+
+    #topbar {
+      top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    #title {
+      font-size: 13px; color: var(--text-dim);
+      background: var(--ui-bg); border: 1px solid var(--ui-border);
+      padding: 8px 14px; border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    #title b { color: var(--text); }
+
+    #controls-col {
+      top: 62px; right: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--ui-bg); border: 1px solid var(--ui-border);
+      color: var(--text); font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(10px);
+    }
+    .icon-btn.active { background: rgba(154, 212, 255, 0.35); border-color: var(--accent); }
+
+    #bottom-panel {
+      left: 14px; right: 14px; bottom: 24px; z-index: 50;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    #sliders-panel { display: none; flex-direction: column; gap: 6px; max-width: 280px; }
+    #sliders-panel.open { display: flex; }
+    .slider-row {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--ui-bg); border: 1px solid var(--ui-border);
+      border-radius: 14px; padding: 8px 12px; font-size: 12px;
+      backdrop-filter: blur(10px);
+    }
+    .slider-row input { flex: 1; accent-color: var(--accent); }
+
+    #planet-bar {
+      display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+    }
+    #planet-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none; padding: 8px 14px; border-radius: 999px;
+      border: 1px solid var(--ui-border); background: var(--ui-bg);
+      color: var(--text); font-size: 12px; cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+    .chip.active { background: rgba(154, 212, 255, 0.38); border-color: var(--accent); font-weight: 600; }
+
+    #info-card {
+      position: fixed; z-index: 60; left: 14px; right: 14px; max-width: 380px; margin: 0 auto;
+      bottom: 78px; background: var(--ui-bg); border: 1px solid var(--ui-border);
+      border-radius: 18px; padding: 14px 16px; backdrop-filter: blur(12px);
+      transform: translateY(180%); transition: transform 0.3s ease;
+    }
+    #info-card.open { transform: translateY(0); }
+    #info-card h2 { margin: 0 0 4px; font-size: 17px; }
+    #info-card p { margin: 0 0 10px; font-size: 13px; color: var(--text-dim); }
+    #info-close {
+      width: 100%; padding: 8px; border-radius: 12px;
+      border: 1px solid var(--ui-border); background: rgba(255,255,255,0.12);
+      color: var(--text); cursor: pointer; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+  </div>
+
+  <div class="hud" id="topbar">
+    <div id="title"><b>🎂 ¡Feliz cumple, Ashess!</b> · 31</div>
+  </div>
+
+  <div class="hud" id="controls-col">
+    <button class="icon-btn active" id="btn-auto" title="Auto-rotación">⟳</button>
+    <button class="icon-btn" id="btn-reset" title="Vista general">⌂</button>
+    <button class="icon-btn" id="btn-sliders" title="Ajustes">⚙</button>
+  </div>
+
+  <div class="hud" id="bottom-panel">
+    <div id="sliders-panel">
+      <div class="slider-row">
+        <label>Velocidad</label>
+        <input type="range" id="slider-speed" min="0" max="3" step="0.05" value="1">
+      </div>
+      <div class="slider-row">
+        <label>Brillo</label>
+        <input type="range" id="slider-stars" min="0.2" max="1" step="0.05" value="0.9">
+      </div>
+    </div>
+    <div id="planet-bar"></div>
+  </div>
+
+  <div id="info-card">
+    <h2 id="info-name">—</h2>
+    <p id="info-desc"></p>
+    <p id="info-fact"></p>
+    <button id="info-close">Ver todo el sistema</button>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 800, H = 600, dpr = 1;
+    function resize() {
+      const rect = stage.getBoundingClientRect();
+      W = Math.max(300, rect.width || window.innerWidth || 800);
+      H = Math.max(240, rect.height || window.innerHeight || 600);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const stars = Array.from({ length: 420 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.3 + Math.pow(Math.random(), 3) * 2,
+      p: Math.random() * Math.PI * 2
+    }));
+
+    const PLANETS = [
+      { id: 'sun', name: 'Sol', dist: 0, r: 28, speed: 0, angle: 0, color: '#ffe599', desc: '¡Feliz cumpleaños, Ashess! Que brilles tanto como el Sol.' },
+      { id: 'mercury', name: 'Mercurio', dist: 72, r: 8, speed: 0.022, angle: 0.4, color: '#c6d8ec', accent: '#7dd3fc', desc: 'Ashess, que este nuevo año te traiga aventuras y alegrías muy rápido.' },
+      { id: 'venus', name: 'Venus', dist: 112, r: 12.5, speed: 0.016, angle: 1.8, color: '#f7d6e8', accent: '#f9a8d4', desc: 'Ashess, que tu día se llene de flores, cariño y momentos bonitos.' },
+      { id: 'earth', name: 'Tierra', dist: 158, r: 14.5, speed: 0.012, angle: 3.1, color: '#8ac8ff', accent: '#60a5fa', moon: true, desc: 'No hay otra como tú en todo el planeta. ¡Feliz vuelta al Sol, Ashess!' },
+      { id: 'mars', name: 'Marte', dist: 204, r: 10.5, speed: 0.009, angle: 4.5, color: '#f3a698', accent: '#fdba74', desc: 'Que tengas fuerza para conquistar cada meta, Ashess.' },
+      { id: 'saturn', name: 'Saturno', dist: 274, r: 20, speed: 0.006, angle: 5.5, color: '#e9dcff', accent: '#c4b5fd', ring: true, desc: 'Un anillo de abrazos para ti, Ashess. ¡Que se cumplan tus deseos!' },
+      { id: 'neptune', name: 'Neptuno', dist: 334, r: 16, speed: 0.004, angle: 2.3, color: '#78a6ff', accent: '#93c5fd', desc: 'Ashess, que tu felicidad llegue hasta el último rincón del universo.' }
+    ];
+
+    let rotY = 0.5, rotX = 0.48, zoom = 0.92;
+    let autoRotate = true, speedMul = 1, starAlpha = 0.9;
+    let selected = null;
+    let t = 0;
+
+    let dragging = false, lx = 0, ly = 0;
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      rotY += (e.clientX - lx) * 0.006;
+      rotX = Math.max(0.18, Math.min(1.3, rotX + (e.clientY - ly) * 0.006));
+      lx = e.clientX; ly = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('wheel', (e) => {
+      zoom = Math.max(0.45, Math.min(2.2, zoom - e.deltaY * 0.0008));
+    }, { passive: true });
+
+    const bar = document.getElementById('planet-bar');
+    const infoCard = document.getElementById('info-card');
+    const chips = [];
+
+    PLANETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = 'chip';
+      btn.textContent = p.name;
+      btn.onclick = () => focusPlanet(p, btn);
+      bar.appendChild(btn);
+      chips.push(btn);
+    });
+
+    function focusPlanet(p, btn) {
+      selected = p;
+      chips.forEach((c) => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('info-name').textContent = p.name;
+      document.getElementById('info-desc').textContent = p.desc;
+      document.getElementById('info-fact').textContent = '✨ Dato de 2026: ' + FACTS[chips.indexOf(btn) % FACTS.length];
+      infoCard.classList.add('open');
+    }
+
+    document.getElementById('info-close').onclick = () => {
+      selected = null;
+      chips.forEach((c) => c.classList.remove('active'));
+      infoCard.classList.remove('open');
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      selected = null; zoom = 0.92; rotX = 0.48;
+      chips.forEach((c) => c.classList.remove('active'));
+      infoCard.classList.remove('open');
+    };
+    const btnAuto = document.getElementById('btn-auto');
+    btnAuto.onclick = () => { autoRotate = !autoRotate; btnAuto.classList.toggle('active', autoRotate); };
+    document.getElementById('btn-sliders').onclick = () => document.getElementById('sliders-panel').classList.toggle('open');
+    document.getElementById('slider-speed').oninput = (e) => { speedMul = parseFloat(e.target.value); };
+    document.getElementById('slider-stars').oninput = (e) => { starAlpha = parseFloat(e.target.value); };
+
+    const FACTS=[
+      'en abril, la misión Artemis II llevó a cuatro astronautas alrededor de la Luna, el primer viaje tripulado hasta allí desde 1972.',
+      'los astronautas de Artemis II llegaron más lejos de la Tierra que cualquier ser humano antes, a más de 400 000 km.',
+      'el 12 de agosto hubo un eclipse total de Sol visible desde Groenlandia, Islandia y España.'];
+
+    // Fondo: nebulosas y Vía Láctea
+    const sky=document.createElement('canvas');
+    function paintSky(){
+      sky.width=W;sky.height=H;const c=sky.getContext('2d');
+      c.fillStyle='#03040d';c.fillRect(0,0,W,H);
+      const cloud=(x,y,r,col)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);};
+      const M=Math.max(W,H);
+      cloud(W*.12,H*.22,M*.45,'120,50,170,.38');cloud(W*.9,H*.72,M*.5,'20,90,170,.38');cloud(W*.78,H*.12,M*.28,'190,60,120,.22');
+      for(let i=0;i<90;i++){const k=i/90;cloud(W*k+(Math.random()-.5)*80,H*(.95-.85*k)+(Math.random()-.5)*110,25+Math.random()*60,i%3?'150,160,230,.055':'220,170,200,.05');}
+      for(let i=0;i<1600;i++){const k=Math.random();c.fillStyle=`rgba(255,255,255,${Math.random()*.55})`;c.fillRect(W*k+(Math.random()-.5)*120,H*(.95-.85*k)+(Math.random()-.5)*(Math.random()*220),1,1);}
+    }
+    paintSky();window.addEventListener('resize',paintSky);
+    function shootingStar(){
+      const k=(t%6)/1.1;if(k>1)return;
+      const x=W*(.95-.6*k),y=H*(.08+.25*k),g=ctx.createLinearGradient(x,y,x+90,y-37);
+      g.addColorStop(0,`rgba(255,255,255,${1-k})`);g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+90,y-37);ctx.stroke();
+    }
+
+    // Texturas 3D procedurales
+    const hash=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n);};
+    const mix=(a,b,k)=>a+(b-a)*k;
+    function noise(x,y,z){
+      const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z);
+      let u=x-i,v=y-j,w=z-k;u*=u*(3-2*u);v*=v*(3-2*v);w*=w*(3-2*w);
+      const h=(a,b,c)=>hash(i+a,j+b,k+c);
+      return mix(mix(mix(h(0,0,0),h(1,0,0),u),mix(h(0,1,0),h(1,1,0),u),v),mix(mix(h(0,0,1),h(1,0,1),u),mix(h(0,1,1),h(1,1,1),u),v),w);
+    }
+    const fbm=(x,y,z)=>noise(x,y,z)*.55+noise(x*2.1,y*2.1,z*2.1)*.28+noise(x*4.3,y*4.3,z*4.3)*.17;
+    const ramp=(c,k)=>{k=Math.max(0,Math.min(.999,k))*(c.length-1);const i=Math.floor(k);return c[i].map((a,n)=>mix(a,c[i+1][n],k-i));};
+    const LOOKS={
+      sun:(x,y,z)=>ramp([[230,90,20],[255,170,40],[255,235,130],[255,255,220]],(fbm(x*5,y*5,z*5)-.25)*2),
+      mercury:(x,y,z)=>{const n=fbm(x*4,y*4,z*4),c=noise(x*9,y*9,z*9)>.7?-.25:0;return ramp([[80,76,74],[140,132,126],[200,192,184]],(n-.25)*2+c);},
+      venus:(x,y,z)=>ramp([[170,105,60],[225,170,105],[250,220,165]],(fbm(x*2,y*7+fbm(x*3,y*3,z*3)*3,z*2)-.25)*2),
+      earth:(x,y,z)=>{if(Math.abs(y)>.88)return[240,248,255];const n=fbm(x*2.4,y*2.4,z*2.4);let c=n>.53?ramp([[55,130,60],[120,150,70],[170,140,95]],(n-.53)*6):ramp([[8,35,100],[30,105,185]],n*2);const q=Math.max(0,fbm(x*3+9,y*6,z*3)-.52)*3;return c.map(a=>mix(a,255,Math.min(1,q)));},
+      mars:(x,y,z)=>Math.abs(y)>.92?[245,235,230]:ramp([[95,40,28],[180,80,45],[225,140,90]],(fbm(x*3,y*3,z*3)-.25)*2),
+      saturn:(x,y,z)=>ramp([[150,120,85],[225,200,150],[180,150,110],[245,228,185],[165,140,110]],(y+1)/2*2.5%1+(fbm(x*3,y*9,z*3)-.5)*.3),
+      neptune:(x,y,z)=>ramp([[25,50,150],[55,105,215],[120,175,245]],(fbm(x*1.5,y*6,z*1.5)-.25)*2)
+    };
+    const TW=256,TH=128,D=160;
+    PLANETS.forEach(p=>{
+      p.tex=new Uint8ClampedArray(TW*TH*3);
+      for(let j=0;j<TH;j++)for(let i=0;i<TW;i++){
+        const la=((j+.5)/TH-.5)*Math.PI,lo=i/TW*Math.PI*2;
+        p.tex.set(LOOKS[p.id](Math.cos(la)*Math.sin(lo),Math.sin(la),Math.cos(la)*Math.cos(lo)),(j*TW+i)*3);
+      }
+      p.buf=document.createElement('canvas');p.buf.width=p.buf.height=D;
+      p.g=p.buf.getContext('2d');p.img=p.g.createImageData(D,D);
+    });
+    const PIX=[];
+    for(let j=0;j<D;j++)for(let i=0;i<D;i++){
+      const x=(i+.5)/D*2-1,y=(j+.5)/D*2-1,d=x*x+y*y;
+      if(d>=1)continue;
+      const z=Math.sqrt(1-d);
+      PIX.push({o:(j*D+i)*4,x,y,z,u:(Math.atan2(x,z)/(Math.PI*2)+1)*TW,v:Math.min(TH-1,Math.floor((Math.asin(y)/Math.PI+.5)*TH))*TW,a:Math.min(1,(1-Math.sqrt(d))*D/2)*255});
+    }
+    function drawSphere(p,x,y,rad,L){
+      const out=p.img.data,spin=(t*(p.id==='sun'?5:14))%TW;
+      for(const q of PIX){
+        const k=(q.v+(Math.floor(q.u+spin)%TW))*3;
+        let l=1,spec=0;
+        if(p.id!=='sun'){
+          const dot=q.x*L[0]+q.y*L[1]+q.z*L[2];
+          l=.2+.95*Math.max(0,dot);
+          if(p.id==='earth'&&dot>.9)spec=(dot-.9)*500;
+        }else l=.7+.35*q.z;
+        out[q.o]=p.tex[k]*l+spec;out[q.o+1]=p.tex[k+1]*l+spec;out[q.o+2]=p.tex[k+2]*l+spec;out[q.o+3]=q.a;
+      }
+      p.g.putImageData(p.img,0,0);
+      ctx.drawImage(p.buf,x-rad,y-rad,rad*2,rad*2);
+    }
+    function ring(x,y,rad,from,to){
+      [[1.45,.14,'rgba(205,180,140,.6)'],[1.7,.24,'rgba(240,222,180,.85)'],[2.02,.16,'rgba(190,170,150,.55)']].forEach(([r,w,c])=>{
+        ctx.strokeStyle=c;ctx.lineWidth=rad*w;ctx.beginPath();
+        ctx.ellipse(x,y,rad*r,rad*r*Math.sin(rotX)*.6,-.2,from,to);ctx.stroke();
+      });
+    }
+
+    function blob(x,y,rx,ry,light,dark){
+      const g=ctx.createRadialGradient(x-rx*.35,y-ry*.4,1,x,y,Math.max(rx,ry)*1.15);
+      g.addColorStop(0,light);g.addColorStop(1,dark);
+      ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
+    }
+    function tri(c,...v){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(v[0],v[1]);ctx.lineTo(v[2],v[3]);ctx.lineTo(v[4],v[5]);ctx.fill();}
+
+    // Dibuja a Cinnamoroll con diferentes trajes según el planeta
+    function drawCinna(x, y, s, id) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s * 1.05, s * 1.05);
+
+      // Orejas largas de Cinnamoroll
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#d6e2f5';
+      ctx.lineWidth = 1.2;
+
+      ctx.beginPath();
+      ctx.ellipse(-15, 2, 10, 4.5, -0.32, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(15, 2, 10, 4.5, 0.32, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Cuerpo pequeñito
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, 9, 6.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      ctx.beginPath(); ctx.ellipse(-5, 12, 2.5, 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(5, 12, 2.5, 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Cola rizada
+      ctx.beginPath(); ctx.arc(-8, 9, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Trajes / Accesorios de cuerpo según el planeta
+      if (id === 'sun') {
+        ctx.fillStyle = '#ffcc00';
+        ctx.beginPath(); ctx.moveTo(-6, 7); ctx.lineTo(-10, 14); ctx.lineTo(10, 14); ctx.lineTo(6, 7); ctx.fill();
+        ctx.fillStyle = '#ff9900';
+        ctx.beginPath(); ctx.arc(0, 7, 2, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'mercury') {
+        ctx.fillStyle = '#8b5a2b';
+        ctx.beginPath(); ctx.ellipse(0, 9, 5.5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.ellipse(0, 6.5, 5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'venus') {
+        ctx.fillStyle = '#ffb6c1';
+        ctx.beginPath(); ctx.ellipse(0, 10, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff69b4';
+        ctx.beginPath(); ctx.arc(0, 7, 2, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'earth') {
+        ctx.fillStyle = '#e8f4ff';
+        ctx.beginPath(); ctx.ellipse(0, 9, 7, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#4a90e2'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#4a90e2';
+        ctx.beginPath(); ctx.arc(0, 9, 1.8, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'mars') {
+        ctx.fillStyle = '#ff7f50';
+        ctx.beginPath(); ctx.ellipse(0, 9, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d12424';
+        ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(4, 6); ctx.lineTo(0, 9); ctx.closePath(); ctx.fill();
+      } else if (id === 'saturn') {
+        ctx.fillStyle = '#c5a3ff';
+        ctx.beginPath(); ctx.moveTo(-6, 7); ctx.lineTo(-11, 14); ctx.lineTo(11, 14); ctx.lineTo(6, 7); ctx.fill();
+        ctx.fillStyle = '#ffeb3b';
+        ctx.beginPath(); ctx.arc(0, 7, 2, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'neptune') {
+        ctx.fillStyle = '#1e3c72';
+        ctx.beginPath(); ctx.ellipse(0, 9, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(-5, 6); ctx.lineTo(5, 6); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath(); ctx.arc(0, 6.5, 1.5, 0, Math.PI*2); ctx.fill();
+      }
+
+      // Cabeza
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#d6e2f5';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.5, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Ojos azules tiernos
+      ctx.fillStyle = '#2b4d8c';
+      ctx.beginPath(); ctx.arc(-4.5, 0.5, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4.5, 0.5, 1.3, 0, Math.PI * 2); ctx.fill();
+
+      // Mejillas rosadas
+      ctx.fillStyle = '#ffb3cc';
+      ctx.beginPath(); ctx.ellipse(-7.5, 2.5, 2.3, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7.5, 2.5, 2.3, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Sonrisa
+      ctx.strokeStyle = '#2b4d8c'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(-1.1, 2.2, 1.3, 0, Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(1.1, 2.2, 1.3, 0, Math.PI); ctx.stroke();
+
+      // Sombreros / Cascos según el planeta
+      if (id === 'sun') {
+        ctx.fillStyle = '#ffcc00';
+        ctx.strokeStyle = '#cc8800';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(-7, -15); ctx.lineTo(-3, -11);
+        ctx.lineTo(0, -17); ctx.lineTo(3, -11);
+        ctx.lineTo(7, -15); ctx.lineTo(6, -8);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff3366';
+        ctx.beginPath(); ctx.arc(0, -11, 1.2, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'mercury') {
+        ctx.fillStyle = '#5c4033';
+        ctx.fillRect(-8, -10, 16, 2.5);
+        ctx.fillStyle = '#a0522d';
+        ctx.beginPath(); ctx.arc(-3.5, -9, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.5, -9, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#b0e0e6';
+        ctx.beginPath(); ctx.arc(-3.5, -9, 1.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.5, -9, 1.5, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'venus') {
+        const cols = ['#ffb6c1', '#ffe4e1', '#fffacd', '#e0ffff', '#ffb6c1'];
+        [-6, -3, 0, 3, 6].forEach((fx, i) => {
+          ctx.fillStyle = cols[i];
+          ctx.beginPath(); ctx.arc(fx, -9.5, 1.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(fx, -9.5, 0.6, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (id === 'earth') {
+        ctx.strokeStyle = 'rgba(150, 220, 255, 0.7)';
+        ctx.lineWidth = 1.3;
+        ctx.fillStyle = 'rgba(210, 245, 255, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 11.5, -Math.PI*0.7, -Math.PI*0.3);
+        ctx.stroke();
+      } else if (id === 'mars') {
+        ctx.fillStyle = '#ff7f50';
+        ctx.strokeStyle = '#d14917';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(0, -9.5, 4.5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ff7f50'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, -18); ctx.stroke();
+        ctx.fillStyle = '#ffff00';
+        ctx.beginPath(); ctx.arc(0, -18, 1.5, 0, Math.PI*2); ctx.fill();
+      } else if (id === 'saturn') {
+        ctx.fillStyle = '#ffcc00';
+        ctx.beginPath(); ctx.ellipse(0, -9.5, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ff9900'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.ellipse(0, -9.5, 8, 1.5, -0.15, 0, Math.PI * 2); ctx.stroke();
+      } else if (id === 'neptune') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(-5, -9.5); ctx.lineTo(-4, -13); ctx.lineTo(4, -13); ctx.lineTo(5, -9.5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1e3c72';
+        ctx.fillRect(-5, -9.5, 10, 1.5);
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath(); ctx.arc(0, -11, 1, 0, Math.PI*2); ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function projectOrbitPoint(dist, angle, centerX, centerY) {
+      const a = angle + rotY;
+      const x3 = Math.cos(a) * dist, z3 = Math.sin(a) * dist;
+      const y3 = z3 * Math.sin(rotX), zDepth = z3 * Math.cos(rotX);
+      const s = 560 * zoom / (560 - zDepth);
+      return { x: centerX + x3 * s, y: centerY + y3 * s, s, z: zDepth, v: [x3, y3, zDepth] };
+    }
+
+    // Frases voladoras con estela
+    const FRASES=['¡Feliz cumpleaños, Ashess!','Pide un deseo ✨','31 motivos para celebrar 🎂','Que brilles siempre, Ashess','El universo celebra contigo','Un año lleno de magia 💫','Eres una estrella ⭐','¡Que se cumplan tus sueños!'];
+    let next=0;
+    const nueva=(i)=>({txt:FRASES[next++%FRASES.length],age:-i*2.6,dur:9+Math.random()*3,y:.14+((i*.23+Math.random()*.08)%.66),dir:i%2?-1:1,col:['#ffe599','#ffb6d5','#9ad4ff','#d9c8ff'][next%4]});
+    const volando=[0,1,2,3].map(nueva);
+    function estrella(x,y,r){
+      ctx.beginPath();
+      for(let i=0;i<10;i++){const a=i*Math.PI/5+t*2,d=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d);}
+      ctx.fill();
+    }
+    function frasesVoladoras(){
+      const size=W<500?14:18;
+      volando.forEach((m,i)=>{
+        m.age+=0.016;
+        if(m.age<0)return;
+        const k=m.age/m.dur;
+        if(k>1){volando[i]=nueva(i);volando[i].age=0;return;}
+        ctx.save();
+        ctx.font=`600 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        const w=ctx.measureText(m.txt).width,span=W+w+200;
+        const x=m.dir>0?-w/2-100+span*k:W+w/2+100-span*k;
+        const y=H*m.y+Math.sin(m.age*1.6)*12;
+        const head=x+m.dir*(w/2+16),tail=x-m.dir*(w/2+110);
+        const g=ctx.createLinearGradient(head,y,tail,y);
+        g.addColorStop(0,m.col);g.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(head,y+size*.7);ctx.lineTo(tail,y+size*.7);ctx.stroke();
+        ctx.shadowColor=m.col;ctx.shadowBlur=12;ctx.fillStyle=m.col;
+        estrella(head,y,9);
+        for(let j=1;j<5;j++)estrella(x-m.dir*(w/2+j*24),y+Math.sin(t*5+j)*7,4.5-j*.7);
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+        ctx.fillText(m.txt,x,y);
+        ctx.restore();
+      });
+    }
+
+    let camX = 0, camY = 0, boost = 1;
+    function draw() {
+      ctx.drawImage(sky, 0, 0, W, H);
+      t += 0.016;
+      shootingStar();
+      if (autoRotate && !dragging) rotY += 0.0025;
+      let tx = 0, ty = 0;
+      boost += ((selected ? 1.8 : 1) - boost) * 0.07;
+      if (selected) { const f = projectOrbitPoint(selected.dist, selected.angle, 0, 0); tx = f.x * boost; ty = f.y * boost; }
+      camX += (tx - camX) * 0.1; camY += (ty - camY) * 0.1;
+      const centerX = W * 0.5 - camX, centerY = H * 0.47 - camY;
+      const fit = Math.min(1, Math.max(0.55, W / 760));
+
+      stars.forEach((st) => {
+        ctx.fillStyle = `rgba(255,255,255,${(starAlpha * (0.45 + 0.55 * Math.sin(t * 2 + st.p))).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r * 0.8, 0, Math.PI * 2); ctx.fill();
+      });
+
+      const k = fit * boost;
+      ctx.strokeStyle = 'rgba(214, 238, 255, 0.24)';
+      ctx.lineWidth = 1.2;
+      PLANETS.forEach((p) => {
+        if (!p.dist) return;
+        ctx.beginPath();
+        for (let i = 0; i <= 90; i++) {
+          const pr = projectOrbitPoint(p.dist * k, (i / 90) * Math.PI * 2, centerX, centerY);
+          i ? ctx.lineTo(pr.x, pr.y) : ctx.moveTo(pr.x, pr.y);
+        }
+        ctx.stroke();
+      });
+
+      PLANETS.map((p) => {
+        p.angle += p.speed * speedMul * (selected ? 0.15 : 1);
+        return { p, ...projectOrbitPoint(p.dist * k, p.angle, centerX, centerY) };
+      }).sort((a, b) => a.z - b.z).forEach(({ p, x, y, s, v }) => {
+        const rad = p.r * 1.3 * s * k;
+        const len = Math.hypot(...v) || 1;
+        const L = v.map((n) => -n / len);
+
+        const glow = ctx.createRadialGradient(x, y, rad * 0.9, x, y, rad * (p.id === 'sun' ? 2.6 : 1.3));
+        glow.addColorStop(0, p.id === 'sun' ? 'rgba(255,205,90,.9)' : p.color + '88');
+        glow.addColorStop(1, p.color + '00');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, rad * (p.id === 'sun' ? 2.6 : 1.3), 0, Math.PI * 2); ctx.fill();
+
+        if (p.ring) ring(x, y, rad, Math.PI, Math.PI * 2);
+        drawSphere(p, x, y, rad, L);
+        if (p.ring) ring(x, y, rad, 0, Math.PI);
+
+        if (p.moon) {
+          const ma = t * 1.6;
+          blob(x + Math.cos(ma) * rad * 1.9, y + Math.sin(ma) * rad * 0.7, rad * 0.26, rad * 0.26, '#fff', '#667089');
+        }
+
+        const ls = Math.max(0.4, rad / 30);
+        const ly2 = y - rad - 13 * ls + Math.sin(t * 2.5 + p.dist) * 1.5;
+        drawCinna(x, ly2, ls, p.id);
+
+        ctx.fillStyle = selected === p ? '#9ad4ff' : '#eef7ff';
+        ctx.font = `${selected === p ? '600' : '400'} 12px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(p.name, x, y + rad + 15);
+      });
+
+      frasesVoladoras();
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
